@@ -41,7 +41,7 @@
 // ---------- Konfigurasi WiFi & Server Lokal ----------
 const char* WIFI_SSID   = "realme 6";
 const char* WIFI_PASS   = "imamrahmani";
-const char* SERVER_BASE = "http://10.145.70.13:3000";
+const char* SERVER_BASE = "https://smarthome.buildev.my.id";
 
 // ---------- Lampu ----------
 const int NUM_LAMPS = 3;
@@ -397,6 +397,24 @@ void readRfid() {
 }
 
 // ================== BEL PINTU DEPAN ==================
+
+unsigned long lastWebBellSeq = 0;
+
+void pollDoorbell() {
+  String resp;
+  int code = sendHttp(false, "/api/doorbell", "", resp);
+  if (code != 200) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, resp)) return;
+  unsigned long seq = doc["web_ring_seq"] | 0UL;
+  if (seq > lastWebBellSeq) {
+    lastWebBellSeq = seq;
+    Serial.println("[BELL] Dibunyikan dari Web Dashboard");
+    beep(200);
+    beep(300);
+  }
+}
+
 void postDoorbell() {
 #if OFFLINE_TEST
   return;
@@ -487,23 +505,6 @@ float readDistanceCm() {
     s[j + 1] = key;
   }
   return s[n / 2];
-}
-
-unsigned long lastWebBellSeq = 0;
-
-void pollDoorbell() {
-  String resp;
-  int code = sendHttp(false, "/api/doorbell", "", resp);
-  if (code != 200) return;
-  JsonDocument doc;
-  if (deserializeJson(doc, resp)) return;
-  unsigned long seq = doc["web_ring_seq"] | 0UL;
-  if (seq > lastWebBellSeq) {
-    lastWebBellSeq = seq;
-    Serial.println("[BELL] Dibunyikan dari Web Dashboard");
-    beep(200);
-    beep(300);
-  }
 }
 
 void taskWater() {

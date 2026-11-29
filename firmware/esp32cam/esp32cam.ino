@@ -18,7 +18,7 @@
 // ---------- Konfigurasi WiFi & Server Lokal ----------
 const char* WIFI_SSID   = "realme 6";
 const char* WIFI_PASS   = "imamrahmani";
-const char* SERVER_BASE = "http://10.145.70.13:3000";
+const char* SERVER_BASE = "https://smarthome.buildev.my.id";
 
 // Pin kamera AI Thinker ESP32-CAM
 #define PWDN_GPIO_NUM  32
