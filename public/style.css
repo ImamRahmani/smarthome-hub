@@ -2948,3 +2948,91 @@ button.eco-pill.manual {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Warna Ikon Pin 3D Lampu (Amber) & Nomor Channel Kecil */
+.iot-3d-icon-pin.pin-amber {
+  color: #F59E0B;
+}
+.iot-3d-icon-pin.pin-amber.is-active {
+  color: #FEF3C7;
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(245, 158, 11, 0.85);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.5);
+}
+
+.pin-lamp-num {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #0F172A;
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  color: #FCD34D;
+  font-size: 9px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.iot-3d-icon-pin.pin-amber.is-active .pin-lamp-num {
+  background: #F59E0B;
+  color: #0F172A;
+  border-color: #FEF3C7;
+}
+
+/* ==========================================================================
+   DRAGGABLE 3D ICON PINS & LEADER LINES
+   ========================================================================== */
+.overlay-3d-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pin-leader-line {
+  stroke: rgba(203, 213, 225, 0.38);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+}
+
+.pin-anchor-dot {
+  fill: rgba(203, 213, 225, 0.85);
+  stroke: rgba(10, 16, 23, 0.9);
+  stroke-width: 1.5;
+}
+
+.pin-leader-line.pin-amber.is-active { stroke: rgba(245, 158, 11, 0.85); }
+.pin-anchor-dot.pin-amber.is-active  { fill: #F59E0B; }
+
+.pin-leader-line.pin-cyan.is-active  { stroke: rgba(56, 189, 248, 0.85); }
+.pin-anchor-dot.pin-cyan.is-active   { fill: #38BDF8; }
+
+.pin-leader-line.pin-purple.is-active { stroke: rgba(74, 222, 128, 0.85); }
+.pin-anchor-dot.pin-purple.is-active  { fill: #4ADE80; }
+
+.pin-leader-line.pin-danger.is-active { stroke: rgba(239, 68, 68, 0.9); }
+.pin-anchor-dot.pin-danger.is-active  { fill: #EF4444; }
+
+.pin-leader-line.pin-orange.is-active { stroke: rgba(249, 115, 22, 0.85); }
+.pin-anchor-dot.pin-orange.is-active  { fill: #F97316; }
+
+.iot-3d-icon-pin {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.iot-3d-icon-pin.is-dragging {
+  cursor: grabbing;
+  z-index: 30;
+  border-color: rgba(255, 255, 255, 0.75) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+}

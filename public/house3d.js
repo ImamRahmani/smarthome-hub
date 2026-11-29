@@ -1,12 +1,13 @@
 /**
  * NexHome — Architectural 3D Smart Home Digital Twin (house3d.js)
- * Rendering PBR (PMREM Studio Environment, Bump/Roughness Maps, MeshPhysicalMaterial)
- * Tanpa wiring/breadboard • Komponen lengkap: 3 Lampu PWM, Kipas DC, Smart Thermostat/DHT22,
- * Pintu Lab, RFID Reader, Bel Pintu, dan ESP32-CAM.
+ * PBR Studio Environment + Interior 2 Lantai + Ikon Kontrol 3D Draggable & Leader Lines
+ * 100% Sinkron MySQL (server.js)
  */
 
 (function (global) {
   'use strict';
+
+  const PIN_OFFSET_STORAGE_KEY = 'nexhome_3d_pin_offsets_v1';
 
   class NexHome3DVisualizer {
     constructor(options) {
@@ -66,7 +67,7 @@
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
+      this.renderer.toneMappingExposure = 1.06;
 
       this.canvasMountEl.innerHTML = '';
       this.canvasMountEl.appendChild(this.renderer.domElement);
@@ -83,8 +84,7 @@
         this.camLerp = null;
       });
 
-      // Pencahayaan Arsitektural (Key + Fill + Rim)
-      const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.48);
+      const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.5);
       hemi.position.set(0, 10, 0);
       this.scene.add(hemi);
 
@@ -108,13 +108,12 @@
       this.scene.add(coolRim);
     }
 
-    // --- 2. Procedural Studio IBL (Kunci agar material tidak terlihat kartun) ---
+    // --- 2. Procedural Studio IBL ---
     setupStudioEnvironment() {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       const envScene = new THREE.Scene();
       envScene.background = new THREE.Color(0x0f172a);
 
-      // Softbox studio virtual untuk pantulan realistis di kaca & logam
       const makeLightPanel = (w, h, color, intensity, pos, rot) => {
         const mat = new THREE.MeshBasicMaterial({ color });
         mat.color.multiplyScalar(intensity);
@@ -134,7 +133,7 @@
       pmrem.dispose();
     }
 
-    // --- 3. Generator Tekstur PBR Prosedural (Plester, Kayu Parket, Beton, Atap) ---
+    // --- 3. Procedural PBR Materials ---
     createPlasterMaterial(baseColor = '#e6e2da', repeat = 2) {
       const size = 256;
       const cAlbedo = document.createElement('canvas');
@@ -202,14 +201,12 @@
           ctxA.fillStyle = tones[(row * 3 + col + 5) % tones.length];
           ctxA.fillRect(x, y, 256, plankH);
 
-          // Serat kayu halus
           for (let g = 0; g < 26; g++) {
             const gy = y + Math.random() * plankH;
             ctxA.fillStyle = Math.random() > 0.5 ? 'rgba(35,18,6,0.12)' : 'rgba(255,220,180,0.06)';
             ctxA.fillRect(x, gy, 256, 1.5);
           }
 
-          // Nat antar papan parket
           ctxA.strokeStyle = 'rgba(24,14,6,0.55)';
           ctxA.lineWidth = 2;
           ctxA.strokeRect(x, y, 256, plankH);
@@ -251,7 +248,6 @@
       ctxB.fillStyle = '#777777';
       ctxB.fillRect(0, 0, size, size);
 
-      // Garis standing-seam atap modern
       for (let x = 0; x < size; x += 32) {
         ctxA.fillStyle = '#1b212a';
         ctxA.fillRect(x, 0, 5, size);
@@ -283,8 +279,7 @@
       return this.createPlasterMaterial('#333c48', 3);
     }
 
-    // --- Tekstur Layar Digital Thermostat (Update Real-Time dari MySQL) ---
-    // 1. Ganti initThermostatScreenTexture() & redrawThermostatScreen()
+    // --- Layar Digital Thermostat (100% Data Aktual MySQL) ---
     initThermostatScreenTexture() {
       this.thermoCanvas = document.createElement('canvas');
       this.thermoCanvas.width = 256;
@@ -333,12 +328,12 @@
       this.thermoScreenTex.needsUpdate = true;
     }
 
-    // --- 4. Membangun Rumah Arsitektural 2 Lantai + Komponen IoT ---
+    // --- 4. Struktur Rumah 2 Lantai + Komponen IoT + Interior ---
     buildArchitecturalHouse() {
       this.houseGroup = new THREE.Group();
       this.scene.add(this.houseGroup);
 
-      const t = 0.11; // Ketebalan dinding realistis
+      const t = 0.11;
       const wallMat = this.createPlasterMaterial('#e8e4dc', 2);
       const interiorAccentMat = this.createPlasterMaterial('#d8d3c9', 2);
       const woodFloorMat = this.createWoodFloorMaterial();
@@ -358,7 +353,7 @@
         side: THREE.DoubleSide
       });
 
-      // A. PLINTH / FONDASI BETON ARSITEKTURAL (Rapi tanpa breadboard/kabel)
+      // A. PLINTH / FONDASI
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.16, 3.55), concreteMat);
       plinth.position.set(0, -0.08, 0.04);
       plinth.receiveShadow = true;
@@ -368,35 +363,31 @@
       plinthTrim.position.set(0, -0.15, 0.04);
       this.houseGroup.add(plinthTrim);
 
-      // Teras depan pintu (sisi kiri)
       const porchStep = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 1.35), concreteMat);
       porchStep.position.set(-1.86, 0.03, 0.18);
       porchStep.receiveShadow = true;
       this.houseGroup.add(porchStep);
 
-      // Lantai 1 (Parket Kayu)
       const floor1 = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.04, 2.62), woodFloorMat);
       floor1.position.set(0, 0.02, 0);
       floor1.receiveShadow = true;
       this.houseGroup.add(floor1);
 
-      // Karpet minimalis di ruang bawah agar terasa hidup & realistis
       const rug = new THREE.Mesh(
-        new THREE.BoxGeometry(1.55, 0.012, 1.20),
+        new THREE.BoxGeometry(1.58, 0.012, 1.24),
         this.createPlasterMaterial('#364152', 4)
       );
-      rug.position.set(-0.25, 0.046, 0.15);
+      rug.position.set(-0.28, 0.046, -0.08);
       rug.receiveShadow = true;
       this.houseGroup.add(rug);
 
-      // B. DINDING BELAKANG (z = -1.3)
+      // B. DINDING BELAKANG
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(3.30, 2.48, t), wallMat);
       backWall.position.set(0, 1.24, -1.3 + t / 2);
       backWall.castShadow = true;
       backWall.receiveShadow = true;
       this.houseGroup.add(backWall);
 
-      // Panel kayu aksen dinding belakang lantai 1
       for (let i = 0; i < 8; i++) {
         const slat = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.12, 0.025), walnutWoodMat);
         slat.position.set(-0.95 + i * 0.12, 0.60, -1.18);
@@ -405,7 +396,6 @@
         this.houseGroup.add(slat);
       }
 
-      // Bentuk Pelana Kiri & Kanan
       const makeGableShape = () => {
         const s = new THREE.Shape();
         s.moveTo(-1.3, 0);
@@ -417,10 +407,9 @@
         return s;
       };
 
-      // C. DINDING PELANA KIRI (x = -1.65) — Pintu Lab + Jendela Kaca Kisi 3x3
+      // C. DINDING PELANA KIRI (Pintu Lab + Jendela 3x3 + RFID + Bel + ESP32-CAM)
       const leftShape = makeGableShape();
 
-      // Bukaan Jendela Lantai 2
       const winHole = new THREE.Path();
       winHole.moveTo(-0.26, 1.54);
       winHole.lineTo(0.46, 1.54);
@@ -429,7 +418,6 @@
       winHole.closePath();
       leftShape.holes.push(winHole);
 
-      // Bukaan Pintu Lab Lantai 1
       const doorHole = new THREE.Path();
       doorHole.moveTo(-0.16, 0.04);
       doorHole.lineTo(0.44, 0.04);
@@ -446,12 +434,10 @@
       leftWall.receiveShadow = true;
       this.houseGroup.add(leftWall);
 
-      // Kaca & Kusen Aluminium Jendela 3x3
       const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.62, 0.70), glassMat);
       winGlass.position.set(-1.65 + t / 2, 1.86, 0.10);
       this.houseGroup.add(winGlass);
 
-      // Frame luar & kisi aluminium
       [
         [0.10, 1.54, 0.75, 0.035],
         [0.10, 2.18, 0.75, 0.035],
@@ -473,7 +459,6 @@
         this.houseGroup.add(bar);
       });
 
-      // Kusen Pintu Aluminium + Daun Pintu Kayu Walnut
       const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(t + 0.03, 0.04, 0.66), darkAlumMat);
       doorFrameTop.position.set(-1.65 + t / 2, 1.05, 0.14);
       this.houseGroup.add(doorFrameTop);
@@ -494,7 +479,6 @@
       this.clickables.push(doorPanel);
       this.doorPivot.add(doorPanel);
 
-      // Inset dekoratif pintu + handle stainless
       const doorInset = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.64, 0.32), darkAlumMat);
       doorInset.position.set(0, 0.56, 0.29);
       this.doorPivot.add(doorInset);
@@ -513,7 +497,6 @@
 
       this.houseGroup.add(this.doorPivot);
 
-      // Lampu indikator status kunci di atas kusen pintu
       this.doorStatusLed = new THREE.Mesh(
         new THREE.BoxGeometry(0.025, 0.028, 0.36),
         new THREE.MeshStandardMaterial({ color: 0xa78bfa, emissive: 0xa78bfa, emissiveIntensity: 1.8 })
@@ -521,7 +504,7 @@
       this.doorStatusLed.position.set(-1.67, 1.11, 0.14);
       this.houseGroup.add(this.doorStatusLed);
 
-      // PANEL SMART RFID READER (Sisi kiri pintu — Desain Modern, tanpa kabel luar)
+      // RFID READER
       const rfidGroup = new THREE.Group();
       rfidGroup.position.set(-1.67, 0.62, -0.44);
       const rfidBody = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.16), darkAlumMat);
@@ -545,7 +528,7 @@
       rfidGroup.add(this.rfidLedStrip);
       this.houseGroup.add(rfidGroup);
 
-      // SMART DOORBELL (Sisi kanan pintu)
+      // SMART DOORBELL
       const bellHousing = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.15, 0.08), darkAlumMat);
       bellHousing.position.set(-1.67, 0.68, 0.60);
       bellHousing.userData = { action: 'toggleBell', label: 'Bel Pintu' };
@@ -570,7 +553,7 @@
       this.bellPulseRing.position.set(-1.71, 0.66, 0.60);
       this.houseGroup.add(this.bellPulseRing);
 
-      // SMART SECURITY CAMERA / ESP32-CAM (Sisi kanan pintu, atas)
+      // ESP32-CAM (Visual fisik & LED status saja; kontrol via Card ESP32-CAM Home)
       const camGroup = new THREE.Group();
       camGroup.position.set(-1.68, 0.96, 0.78);
 
@@ -581,7 +564,6 @@
       const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.12), darkAlumMat);
       camBody.position.set(-0.08, 0, 0);
       camBody.castShadow = true;
-      camBody.userData = { action: 'toggleCamera', label: 'ESP32-CAM' };
       camGroup.add(camBody);
 
       const camLensHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.05, 20), brushedSteelMat);
@@ -603,7 +585,6 @@
       this.camStatusLed.position.set(-0.155, 0.042, 0.038);
       camGroup.add(this.camStatusLed);
 
-      // Cone FOV halus saat kamera aktif
       const fovGeo = new THREE.ConeGeometry(0.68, 1.45, 20, 1, true);
       fovGeo.rotateZ(-Math.PI / 2);
       this.camFovCone = new THREE.Mesh(
@@ -620,7 +601,7 @@
       camGroup.add(this.camFovCone);
       this.houseGroup.add(camGroup);
 
-      // D. DINDING PELANA KANAN (x = +1.65) — Bersih tanpa lubang kabel, terpasang Kipas DC & Thermostat
+      // D. DINDING PELANA KANAN (Kipas DC & Smart Thermostat)
       const rightShape = makeGableShape();
       const rightWallGeo = new THREE.ExtrudeGeometry(rightShape, { depth: t, bevelEnabled: false });
       const rightWall = new THREE.Mesh(rightWallGeo, wallMat);
@@ -630,20 +611,16 @@
       rightWall.receiveShadow = true;
       this.houseGroup.add(rightWall);
 
-      // KIPAS DC / EXHAUST VENTILATION UNIT (Dinding dalam kanan, Lantai 2)
       this.buildSmartFan(new THREE.Vector3(1.52, 2.08, -0.16), darkAlumMat, brushedSteelMat);
-
-      // SMART THERMOSTAT + SENSOR DHT22 (Dinding dalam kanan, sebelah kiri Kipas DC)
       this.buildSmartThermostat(new THREE.Vector3(1.52, 1.98, -0.86), darkAlumMat, brushedSteelMat);
 
-      // E. SISI DEPAN CUTAWAY ARSITEKTURAL (Dinding rendah + Kaca Pembatas + Dinding Parsial Kanan)
+      // E. SISI DEPAN CUTAWAY
       const frontRim = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.28, t), wallMat);
       frontRim.position.set(-0.48, 0.14, 1.3 - t / 2);
       frontRim.castShadow = true;
       frontRim.receiveShadow = true;
       this.houseGroup.add(frontRim);
 
-      // List aluminium potongan cutaway
       const frontRimCap = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.025, t + 0.015), darkAlumMat);
       frontRimCap.position.set(-0.48, 0.29, 1.3 - t / 2);
       this.houseGroup.add(frontRimCap);
@@ -658,7 +635,7 @@
       frontRightCap.position.set(1.17, 1.67, 1.3 - t / 2);
       this.houseGroup.add(frontRightCap);
 
-      // F. LANTAI 2 (Bentuk L Mezzanine dengan Parket Kayu & Railing Kaca)
+      // F. LANTAI 2 MEZZANINE & SEKAT TENGAH
       const f2Back = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.08, 1.72), woodFloorMat);
       f2Back.position.set(0, 1.20, -0.40);
       f2Back.castShadow = true;
@@ -671,7 +648,6 @@
       f2FrontLeft.receiveShadow = true;
       this.houseGroup.add(f2FrontLeft);
 
-      // Railing kaca pengaman di tepi lantai 2
       const railGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.34, 0.02), glassMat);
       railGlass.position.set(0.82, 1.41, 0.45);
       this.houseGroup.add(railGlass);
@@ -680,7 +656,6 @@
       railTopBar.position.set(0.82, 1.59, 0.45);
       this.houseGroup.add(railTopBar);
 
-      // Dinding sekat tengah Lantai 2 (Rapi dengan capping kayu walnut)
       const partition = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 1.38), interiorAccentMat);
       partition.position.set(-0.14, 1.72, -0.56);
       partition.castShadow = true;
@@ -691,7 +666,7 @@
       partitionCap.position.set(-0.14, 2.21, -0.56);
       this.houseGroup.add(partitionCap);
 
-      // G. ATAP PELANA STANDING-SEAM CUTAWAY (Bisa disembunyikan)
+      // G. ATAP PELANA STANDING-SEAM CUTAWAY
       this.roofGroup = new THREE.Group();
       const backRoof = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.09, 1.72), roofMat);
       backRoof.position.set(0, 2.78, -0.84);
@@ -707,33 +682,386 @@
       frontRoof.receiveShadow = true;
       this.roofGroup.add(frontRoof);
 
-      // Plafon kayu di bagian bawah atap
       const roofRidge = new THREE.Mesh(new THREE.BoxGeometry(3.74, 0.06, 0.14), darkAlumMat);
       roofRidge.position.set(0, 3.24, -0.18);
       this.roofGroup.add(roofRidge);
 
       this.houseGroup.add(this.roofGroup);
 
+      // H. 3 LAMPU SMART PWM ARSITEKTURAL
+      this.createArchitecturalLamp(1, new THREE.Vector3(-0.96, 2.48, 0.16), 0xffdfa8, 'pendant', 'Lampu 1 (Lt.2 Kiri)');
+      this.createArchitecturalLamp(2, new THREE.Vector3(1.42, 2.18, 0.96), 0xffc88a, 'sconce', 'Lampu 2 (Lt.2 Kanan)');
+      this.createArchitecturalLamp(3, new THREE.Vector3(-0.30, 1.15, -0.05), 0xffe8ba, 'recessed', 'Lampu 3 (Lantai 1)');
+
+      // I. INTERIOR MINIMALIS 2 LANTAI
+      this.buildInteriorFurniture({ darkAlumMat, brushedSteelMat, walnutWoodMat, glassMat });
+    }
+
+    // --- 4b. Interior Rumah Minimalis (Ruang Tamu Lt.1, Kamar Tidur Lt.2 Kiri, Ruang Lab Lt.2 Kanan) ---
+    buildInteriorFurniture({ darkAlumMat, brushedSteelMat, walnutWoodMat, glassMat }) {
+      const interior = new THREE.Group();
+
+      const sofaMat = new THREE.MeshStandardMaterial({ color: 0x303947, roughness: 0.9, metalness: 0.02 });
+      const cushionMat = new THREE.MeshStandardMaterial({ color: 0xd06b34, roughness: 0.85, metalness: 0.02 });
+      const sheetMat = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.85, metalness: 0.02 });
+      const blanketMat = new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.9, metalness: 0.02 });
+      const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d8, roughness: 0.35, metalness: 0.05 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.55, metalness: 0.04 });
+      const lightLeafMat = new THREE.MeshStandardMaterial({ color: 0x40916c, roughness: 0.52, metalness: 0.04 });
+      const oakMat = new THREE.MeshStandardMaterial({ color: 0x9c7450, roughness: 0.5, metalness: 0.05 });
+
+      const addPottedPlant = (x, y, z, scale = 1.0) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.scale.setScalar(scale);
+
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.22, 16), ceramicMat);
+        pot.position.y = 0.11;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        g.add(pot);
+
+        const soil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.10, 0.10, 0.02, 14),
+          new THREE.MeshStandardMaterial({ color: 0x2f2118, roughness: 0.95 })
+        );
+        soil.position.y = 0.21;
+        g.add(soil);
+
+        const leafOffsets = [
+          [0, 0.34, 0, 0.12],
+          [0.07, 0.29, 0.05, 0.095],
+          [-0.07, 0.30, 0.04, 0.09],
+          [0.04, 0.31, -0.07, 0.09],
+          [-0.06, 0.28, -0.05, 0.085],
+          [0.0, 0.42, 0.02, 0.08]
+        ];
+        leafOffsets.forEach(([lx, ly, lz, r], idx) => {
+          const foliage = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(r, 1),
+            idx % 2 === 0 ? leafMat : lightLeafMat
+          );
+          foliage.position.set(lx, ly, lz);
+          foliage.scale.set(1.1, 0.85, 1.1);
+          foliage.castShadow = true;
+          g.add(foliage);
+        });
+
+        interior.add(g);
+      };
+
+      // ================= LANTAI 1: RUANG TAMU (y dasar = 0.04) =================
+      const y1 = 0.04;
+
+      // 1. Sofa 3-Seater Modern menghadap depan (+Z)
+      const sofaGroup = new THREE.Group();
+      sofaGroup.position.set(-0.30, y1, -0.82);
+
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.10, 0.56), walnutWoodMat);
+      sofaBase.position.y = 0.09;
+      sofaBase.castShadow = true;
+      sofaBase.receiveShadow = true;
+      sofaGroup.add(sofaBase);
+
+      // Kaki sofa
+      [[-0.62, -0.22], [0.62, -0.22], [-0.62, 0.22], [0.62, 0.22]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.06, 8), darkAlumMat);
+        leg.position.set(lx, 0.03, lz);
+        sofaGroup.add(leg);
+      });
+
+      // 3 dudukan bantal
+      [-0.41, 0, 0.41].forEach(cx => {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.48), sofaMat);
+        seat.position.set(cx, 0.20, 0.03);
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        sofaGroup.add(seat);
+      });
+
+      // Sandaran belakang & sandaran tangan
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.34, 0.12), sofaMat);
+      sofaBack.position.set(0, 0.34, -0.21);
+      sofaBack.castShadow = true;
+      sofaBack.receiveShadow = true;
+      sofaGroup.add(sofaBack);
+
+      [-0.64, 0.64].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.24, 0.54), sofaMat);
+        arm.position.set(ax, 0.26, 0.0);
+        arm.castShadow = true;
+        sofaGroup.add(arm);
+      });
+
+      // Bantal lempar warna aksen oranye
+      [-0.46, 0.46].forEach((px, idx) => {
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.17, 0.07), cushionMat);
+        pillow.position.set(px, 0.33, -0.10);
+        pillow.rotation.set(-0.22, idx === 0 ? 0.28 : -0.28, idx === 0 ? 0.08 : -0.08);
+        pillow.castShadow = true;
+        sofaGroup.add(pillow);
+      });
+      interior.add(sofaGroup);
+
+      // 2. Meja Kopi Minimalis + Buku & Cangkir
+      const tableGroup = new THREE.Group();
+      tableGroup.position.set(-0.30, y1, 0.05);
+
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.035, 0.42), oakMat);
+      tableTop.position.y = 0.24;
+      tableTop.castShadow = true;
+      tableTop.receiveShadow = true;
+      tableGroup.add(tableTop);
+
+      [[-0.33, -0.17], [0.33, -0.17], [-0.33, 0.17], [0.33, 0.17]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.23, 0.024), darkAlumMat);
+        leg.position.set(lx, 0.115, lz);
+        tableGroup.add(leg);
+      });
+
+      // Tumpukan buku dekoratif + cangkir keramik
+      const book1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.13), blanketMat);
+      book1.position.set(-0.14, 0.27, 0.02);
+      book1.rotation.y = 0.14;
+      tableGroup.add(book1);
+
+      const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.022, 0.11), cushionMat);
+      book2.position.set(-0.14, 0.294, 0.02);
+      book2.rotation.y = -0.08;
+      tableGroup.add(book2);
+
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.06, 14), ceramicMat);
+      mug.position.set(0.18, 0.288, -0.04);
+      tableGroup.add(mug);
+      interior.add(tableGroup);
+
+      // 3. Tanaman Pot Sudut Kiri Belakang & Sudut Kanan Depan
+      addPottedPlant(-1.26, y1, -0.92, 1.15);
+      addPottedPlant(1.24, y1, 0.82, 1.25);
+
+      // 4. Rak Media / Credenza + TV Dinding (Dinding Kanan Lantai 1)
+      const consoleGroup = new THREE.Group();
+      consoleGroup.position.set(1.30, y1, -0.32);
+
+      const credenzaBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 1.06), walnutWoodMat);
+      credenzaBody.position.y = 0.20;
+      credenzaBody.castShadow = true;
+      credenzaBody.receiveShadow = true;
+      consoleGroup.add(credenzaBody);
+
+      [[-0.12, -0.46], [0.12, -0.46], [-0.12, 0.46], [0.12, 0.46]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.08, 0.025), darkAlumMat);
+        leg.position.set(lx, 0.04, lz);
+        consoleGroup.add(leg);
+      });
+
+      // Dekorasi vas kecil di atas credenza
+      const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.14, 14), ceramicMat);
+      vase.position.set(0, 0.41, 0.34);
+      consoleGroup.add(vase);
+
+      // TV Layar Datar menempel di dinding kanan
+      const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.42, 0.78), darkAlumMat);
+      tvFrame.position.set(0.20, 0.70, 0);
+      tvFrame.castShadow = true;
+      consoleGroup.add(tvFrame);
+
+      const tvScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.73, 0.37),
+        new THREE.MeshStandardMaterial({ color: 0x0b1524, emissive: 0x162b44, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.4 })
+      );
+      tvScreen.rotation.y = -Math.PI / 2;
+      tvScreen.position.set(0.183, 0.70, 0);
+      consoleGroup.add(tvScreen);
+      interior.add(consoleGroup);
+
+      // ================= LANTAI 2 KIRI: KAMAR TIDUR (y dasar = 1.24) =================
+      const y2 = 1.24;
+
+      // Karpet kamar tidur
+      const bedRug = new THREE.Mesh(
+        new THREE.BoxGeometry(1.12, 0.01, 1.32),
+        this.createPlasterMaterial('#475569', 4)
+      );
+      bedRug.position.set(-0.82, y2 + 0.005, -0.34);
+      bedRug.receiveShadow = true;
+      interior.add(bedRug);
+
+      // Tempat Tidur Platform Minimalis
+      const bedGroup = new THREE.Group();
+      bedGroup.position.set(-0.76, y2, -0.56);
+
+      const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.11, 1.14), walnutWoodMat);
+      bedFrame.position.y = 0.08;
+      bedFrame.castShadow = true;
+      bedFrame.receiveShadow = true;
+      bedGroup.add(bedFrame);
+
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.44, 0.07), walnutWoodMat);
+      headboard.position.set(0, 0.25, -0.54);
+      headboard.castShadow = true;
+      bedGroup.add(headboard);
+
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.12, 1.06), sheetMat);
+      mattress.position.set(0, 0.19, 0.02);
+      mattress.castShadow = true;
+      mattress.receiveShadow = true;
+      bedGroup.add(mattress);
+
+      const duvet = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.62), blanketMat);
+      duvet.position.set(0, 0.23, 0.24);
+      duvet.castShadow = true;
+      bedGroup.add(duvet);
+
+      // 2 Bantal tidur
+      [-0.20, 0.20].forEach(px => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.20), sheetMat);
+        p.position.set(px, 0.28, -0.37);
+        p.rotation.x = 0.15;
+        p.castShadow = true;
+        bedGroup.add(p);
+      });
+      interior.add(bedGroup);
+
+      // Nakas (Nightstand) di sebelah kiri ranjang
+      const nightstand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.26), oakMat);
+      nightstand.position.set(-1.38, y2 + 0.12, -0.96);
+      nightstand.castShadow = true;
+      nightstand.receiveShadow = true;
+      interior.add(nightstand);
+
+      const miniLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.09, 14), ceramicMat);
+      miniLampShade.position.set(-1.38, y2 + 0.30, -0.96);
+      interior.add(miniLampShade);
+
+      // Bingkai Lukisan Minimalis di dinding belakang kamar
+      const artFrame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.025), darkAlumMat);
+      artFrame.position.set(-0.78, y2 + 0.78, -1.175);
+      interior.add(artFrame);
+
+      const artCanvas = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.30, 0.03), ceramicMat);
+      artCanvas.position.set(-0.78, y2 + 0.78, -1.172);
+      interior.add(artCanvas);
+
+      const artAccent = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), cushionMat);
+      artAccent.position.set(-0.78, y2 + 0.78, -1.154);
+      interior.add(artAccent);
+
+      // ================= LANTAI 2 KANAN: RUANG KERJA / SMART LAB (y dasar = 1.24) =================
+      // Meja Kerja Walnut + Kaki Besi (Aman di bawah Kipas DC & Thermostat)
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(0.62, y2, -0.90);
+
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.038, 0.48), oakMat);
+      deskTop.position.y = 0.42;
+      deskTop.castShadow = true;
+      deskTop.receiveShadow = true;
+      deskGroup.add(deskTop);
+
+      [[-0.49, 0], [0.49, 0]].forEach(([lx]) => {
+        const sideLeg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.41, 0.42), darkAlumMat);
+        sideLeg.position.set(lx, 0.205, 0);
+        sideLeg.castShadow = true;
+        deskGroup.add(sideLeg);
+      });
+
+      // Monitor 2K + Stand
+      const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, 0.10), brushedSteelMat);
+      monStand.position.set(0, 0.448, -0.10);
+      deskGroup.add(monStand);
+
+      const monNeck = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.14, 0.025), brushedSteelMat);
+      monNeck.position.set(0, 0.52, -0.12);
+      deskGroup.add(monNeck);
+
+      const monBody = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.28, 0.024), darkAlumMat);
+      monBody.position.set(0, 0.65, -0.10);
+      monBody.castShadow = true;
+      deskGroup.add(monBody);
+
+      const monScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.49, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x0c1b2e, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.15 })
+      );
+      monScreen.position.set(0, 0.65, -0.086);
+      deskGroup.add(monScreen);
+
+      // Keyboard & Mousepad
+      const mousePad = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.006, 0.18), sofaMat);
+      mousePad.position.set(0.02, 0.442, 0.08);
+      deskGroup.add(mousePad);
+
+      const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.014, 0.09), darkAlumMat);
+      keyboard.position.set(-0.04, 0.452, 0.08);
+      deskGroup.add(keyboard);
+
+      const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.014, 0.06), darkAlumMat);
+      mouse.position.set(0.16, 0.452, 0.09);
+      deskGroup.add(mouse);
+      interior.add(deskGroup);
+
+      // Tanaman kecil di pojok meja kerja
+      addPottedPlant(0.18, y2 + 0.44, -0.98, 0.48);
+
+      // Kursi Kerja Minimalis
+      const chairGroup = new THREE.Group();
+      chairGroup.position.set(0.62, y2, -0.34);
+      chairGroup.rotation.y = 0.18;
+
+      const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.025, 5), darkAlumMat);
+      chairBase.position.y = 0.02;
+      chairGroup.add(chairBase);
+
+      const chairPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 10), brushedSteelMat);
+      chairPole.position.y = 0.14;
+      chairGroup.add(chairPole);
+
+      const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.30), sofaMat);
+      chairSeat.position.y = 0.26;
+      chairSeat.castShadow = true;
+      chairGroup.add(chairSeat);
+
+      const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.32, 0.045), sofaMat);
+      chairBack.position.set(0, 0.43, 0.13);
+      chairBack.rotation.x = 0.1;
+      chairBack.castShadow = true;
+      chairGroup.add(chairBack);
+      interior.add(chairGroup);
+
+      // Rak Dinding Melayang di dinding sekat kanan Lantai 2
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.62), walnutWoodMat);
+      shelf.position.set(-0.02, y2 + 0.56, -0.58);
+      shelf.castShadow = true;
+      interior.add(shelf);
+
+      [
+        [-0.78, 0.11, cushionMat],
+        [-0.73, 0.13, blanketMat],
+        [-0.68, 0.10, ceramicMat]
+      ].forEach(([bz, bh, mat]) => {
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.10, bh, 0.036), mat);
+        bk.position.set(-0.02, y2 + 0.575 + bh / 2, bz);
+        interior.add(bk);
+      });
+
+      this.houseGroup.add(interior);
     }
 
     buildSmartFan(pos, darkAlumMat, brushedSteelMat) {
       const fanGroup = new THREE.Group();
       fanGroup.position.copy(pos);
 
-      // Frame kotak ventilasi elegan
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.54, 0.54), darkAlumMat);
       housing.castShadow = true;
       housing.userData = { action: 'toggleFan', label: 'Kipas DC' };
       this.clickables.push(housing);
       fanGroup.add(housing);
 
-      // Ring shroud aluminium
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.026, 14, 32), brushedSteelMat);
       ring.rotation.y = Math.PI / 2;
       ring.position.x = -0.052;
       fanGroup.add(ring);
 
-      // Kisi-kisi pengaman konsentris tipis
       [0.09, 0.155].forEach(r => {
         const grille = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 28), darkAlumMat);
         grille.rotation.y = Math.PI / 2;
@@ -741,7 +1069,6 @@
         fanGroup.add(grille);
       });
 
-      // Rotor & 7 bilah melengkung
       this.fanRotor = new THREE.Group();
       this.fanRotor.position.set(-0.048, 0, 0);
 
@@ -764,7 +1091,6 @@
       }
       fanGroup.add(this.fanRotor);
 
-      // LED status kipas
       this.fanStatusLed = new THREE.Mesh(
         new THREE.SphereGeometry(0.016, 10, 10),
         new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x000000 })
@@ -772,7 +1098,6 @@
       this.fanStatusLed.position.set(-0.055, 0.22, 0.22);
       fanGroup.add(this.fanStatusLed);
 
-      // Cincin efek angin saat berputar
       this.fanWindRings = [];
       for (let i = 0; i < 2; i++) {
         const wr = new THREE.Mesh(
@@ -794,19 +1119,16 @@
       const tGroup = new THREE.Group();
       tGroup.position.copy(pos);
 
-      // Bodi Smart Thermostat sleek
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.40), darkAlumMat);
       body.castShadow = true;
       body.userData = { action: 'focusThermostat', label: 'Smart Thermostat & DHT22' };
       this.clickables.push(body);
       tGroup.add(body);
 
-      // Bezel metal tipis
       const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.30, 0.36), brushedSteelMat);
       bezel.position.x = -0.028;
       tGroup.add(bezel);
 
-      // Layar digital real-time (menghadap ke dalam ruangan / -X)
       const screen = new THREE.Mesh(
         new THREE.PlaneGeometry(0.32, 0.24),
         new THREE.MeshBasicMaterial({ map: this.thermoScreenTex })
@@ -815,7 +1137,6 @@
       screen.position.x = -0.036;
       tGroup.add(screen);
 
-      // Grill sensor DHT22 terintegrasi di bawah thermostat
       const dhtModule = new THREE.Mesh(
         new THREE.BoxGeometry(0.045, 0.11, 0.16),
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 })
@@ -833,7 +1154,6 @@
       const fixtureMat = new THREE.MeshStandardMaterial({ color: 0x1e242e, roughness: 0.3, metalness: 0.78 });
 
       if (style === 'pendant') {
-        // Kabel gantung tipis elegan + kap lampu modern
         const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), fixtureMat);
         cord.position.y = 0.11;
         lampGroup.add(cord);
@@ -846,12 +1166,10 @@
         bracket.position.x = 0.06;
         lampGroup.add(bracket);
       } else {
-        // Recessed ceiling panel
         const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 24), fixtureMat);
         lampGroup.add(trim);
       }
 
-      // Diffuser kaca buram yang menyala halus
       const bulbMat = new THREE.MeshStandardMaterial({
         color: 0xfff8eb,
         emissive: colorHex,
@@ -864,11 +1182,8 @@
         : new THREE.SphereGeometry(0.075, 18, 18);
       const bulb = new THREE.Mesh(bulbGeo, bulbMat);
       bulb.position.y = style === 'recessed' ? -0.015 : -0.05;
-      bulb.userData = { action: 'toggleLamp', lampId: id, label };
-      this.clickables.push(bulb);
       lampGroup.add(bulb);
 
-      // Kerucut cahaya halus (volumetric effect)
       const coneGeo = new THREE.ConeGeometry(0.58, 1.05, 24, 1, true);
       const coneMat = new THREE.MeshBasicMaterial({
         color: colorHex,
@@ -882,7 +1197,6 @@
       cone.position.y = -0.58;
       lampGroup.add(cone);
 
-      // PointLight PBR menerangi lantai parket & dinding plester
       const pointLight = new THREE.PointLight(colorHex, 0, 5.2, 1.7);
       pointLight.position.set(0, -0.14, 0);
       lampGroup.add(pointLight);
@@ -891,39 +1205,108 @@
       this.lampObjects[id] = { group: lampGroup, bulbMat, coneMat, pointLight };
     }
 
-    // --- 5. Pin Overlay 3D -> 2D Dinamis ---
+    // --- 5. Pin Overlay 3D Draggable (Logo Saja + Garis Penunjuk + Simpan Posisi) ---
+    loadSavedPinOffsets() {
+      try {
+        return JSON.parse(localStorage.getItem(PIN_OFFSET_STORAGE_KEY) || '{}');
+      } catch (_) {
+        return {};
+      }
+    }
+
+    savePinOffsets() {
+      try {
+        const payload = {};
+        this.pins.forEach(p => {
+          payload[p.id] = { x: Math.round(p.offsetX), y: Math.round(p.offsetY) };
+        });
+        localStorage.setItem(PIN_OFFSET_STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
     createDynamicPins() {
       this.overlayEl.innerHTML = '';
 
+      // Layer SVG garis penunjuk dari posisi 3D asli ke logo yang digeser
+      const svgNS = 'http://www.w3.org/2000/svg';
+      this.leaderSvg = document.createElementNS(svgNS, 'svg');
+      this.leaderSvg.setAttribute('class', 'overlay-3d-leaders');
+      this.overlayEl.appendChild(this.leaderSvg);
+
+      const savedOffsets = this.loadSavedPinOffsets();
+
+      const lampSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.5 4.5 3 6h8c1.5-1.5 3-3.5 3-6a7 7 0 0 0-7-7z"></path></svg>`;
+
       const pinSpecs = [
         {
+          id: 'lamp1',
+          pos: new THREE.Vector3(-0.96, 2.48, 0.16),
+          defaultOffsetX: -48,
+          defaultOffsetY: -44,
+          tooltip: 'Lampu 1 (Lt.2 Kiri): OFF',
+          accent: 'amber',
+          badge: '1',
+          icon: lampSvg,
+          action: () => this.onAction({ type: 'toggleLamp', lampId: 1 })
+        },
+        {
+          id: 'lamp2',
+          pos: new THREE.Vector3(1.42, 2.18, 0.96),
+          defaultOffsetX: 52,
+          defaultOffsetY: -36,
+          tooltip: 'Lampu 2 (Lt.2 Kanan): OFF',
+          accent: 'amber',
+          badge: '2',
+          icon: lampSvg,
+          action: () => this.onAction({ type: 'toggleLamp', lampId: 2 })
+        },
+        {
+          id: 'lamp3',
+          pos: new THREE.Vector3(-0.30, 1.15, -0.05),
+          defaultOffsetX: -54,
+          defaultOffsetY: -34,
+          tooltip: 'Lampu 3 (Lantai 1): OFF',
+          accent: 'amber',
+          badge: '3',
+          icon: lampSvg,
+          action: () => this.onAction({ type: 'toggleLamp', lampId: 3 })
+        },
+        {
           id: 'door',
-          pos: new THREE.Vector3(-1.74, 0.72, 0.14),
-          tooltip: 'Pintu Lab: LOCKED (Klik untuk Buka/Kunci)',
+          pos: new THREE.Vector3(-1.70, 0.72, 0.14),
+          defaultOffsetX: -56,
+          defaultOffsetY: -18,
+          tooltip: 'Pintu Lab: LOCKED',
           accent: 'purple',
           icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`,
           action: () => this.onAction({ type: 'toggleDoor' })
         },
         {
           id: 'bell',
-          pos: new THREE.Vector3(-1.74, 0.66, 0.62),
-          tooltip: 'Bel Pintu: Standby (Klik untuk Bunyikan/Matikan)',
+          pos: new THREE.Vector3(-1.70, 0.66, 0.60),
+          defaultOffsetX: -46,
+          defaultOffsetY: 42,
+          tooltip: 'Bel Pintu: Standby',
           accent: 'danger',
           icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>`,
           action: () => this.onAction({ type: 'toggleBell' })
         },
         {
           id: 'fan',
-          pos: new THREE.Vector3(1.42, 2.25, -0.16),
-          tooltip: 'Kipas DC: Standby (Klik untuk ON/OFF)',
+          pos: new THREE.Vector3(1.50, 2.08, -0.16),
+          defaultOffsetX: 54,
+          defaultOffsetY: -40,
+          tooltip: 'Kipas DC: Standby',
           accent: 'cyan',
           icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M14.31 8l5.74 9.94"></path><path d="M9.69 8h11.48"></path><path d="M7.38 12l5.74-9.94"></path><path d="M9.69 16L3.95 6.06"></path></svg>`,
           action: () => this.onAction({ type: 'toggleFan' })
         },
         {
           id: 'dht',
-          pos: new THREE.Vector3(1.42, 2.02, -0.88),
-          tooltip: 'Thermostat & DHT22 (Klik untuk fokus)',
+          pos: new THREE.Vector3(1.50, 1.98, -0.86),
+          defaultOffsetX: 58,
+          defaultOffsetY: 22,
+          tooltip: 'Thermostat & DHT22',
           accent: 'orange',
           icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"></path></svg>`,
           action: () => this.setCameraPreset('hardware')
@@ -931,20 +1314,104 @@
       ];
 
       this.pins = pinSpecs.map(spec => {
+        // Garis & titik jangkar SVG
+        const line = document.createElementNS(svgNS, 'line');
+        line.setAttribute('class', `pin-leader-line pin-${spec.accent}`);
+        this.leaderSvg.appendChild(line);
+
+        const dot = document.createElementNS(svgNS, 'circle');
+        dot.setAttribute('r', '3.5');
+        dot.setAttribute('class', `pin-anchor-dot pin-${spec.accent}`);
+        this.leaderSvg.appendChild(dot);
+
+        // Tombol logo draggable
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `iot-3d-icon-pin pin-${spec.accent}`;
         btn.dataset.pinId = spec.id;
-        btn.title = spec.tooltip;
+        btn.title = `${spec.tooltip} • Drag untuk geser • 2× klik untuk reset`;
         btn.setAttribute('aria-label', spec.tooltip);
-        btn.innerHTML = spec.icon;
+        btn.innerHTML = spec.badge
+          ? `${spec.icon}<span class="pin-lamp-num">${spec.badge}</span>`
+          : spec.icon;
+
+        const saved = savedOffsets[spec.id];
+        const pinObj = {
+          ...spec,
+          el: btn,
+          lineEl: line,
+          dotEl: dot,
+          offsetX: typeof saved?.x === 'number' ? saved.x : spec.defaultOffsetX,
+          offsetY: typeof saved?.y === 'number' ? saved.y : spec.defaultOffsetY,
+          suppressClick: false
+        };
+
+        // Drag handler pada tombol logo
+        let dragging = false;
+        let moved = false;
+        let startX = 0, startY = 0;
+        let origX = 0, origY = 0;
+
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          dragging = true;
+          moved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          origX = pinObj.offsetX;
+          origY = pinObj.offsetY;
+          btn.setPointerCapture(e.pointerId);
+        });
+
+        btn.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) > 5) {
+            moved = true;
+            btn.classList.add('is-dragging');
+          }
+          if (moved) {
+            pinObj.offsetX = Math.max(-280, Math.min(280, origX + dx));
+            pinObj.offsetY = Math.max(-220, Math.min(220, origY + dy));
+          }
+        });
+
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { btn.releasePointerCapture(e.pointerId); } catch (_) {}
+          btn.classList.remove('is-dragging');
+          if (moved) {
+            pinObj.suppressClick = true;
+            this.savePinOffsets();
+            setTimeout(() => { pinObj.suppressClick = false; }, 120);
+          }
+        };
+
+        btn.addEventListener('pointerup', endDrag);
+        btn.addEventListener('pointercancel', endDrag);
+
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (pinObj.suppressClick) {
+            pinObj.suppressClick = false;
+            return;
+          }
           spec.action();
         });
-        this.overlayEl.appendChild(btn);
 
-        return { ...spec, el: btn };
+        // Double-click untuk reset posisi logo ke default
+        btn.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          pinObj.offsetX = pinObj.defaultOffsetX;
+          pinObj.offsetY = pinObj.defaultOffsetY;
+          this.savePinOffsets();
+        });
+
+        this.overlayEl.appendChild(btn);
+        return pinObj;
       });
     }
 
@@ -963,15 +1430,32 @@
       this.pins.forEach(pin => {
         proj.copy(pin.pos).project(this.camera);
         const inFront = proj.z >= -1 && proj.z <= 1;
-        const x = (proj.x * 0.5 + 0.5) * w;
-        const y = (-proj.y * 0.5 + 0.5) * h;
+        const ax = (proj.x * 0.5 + 0.5) * w;
+        const ay = (-proj.y * 0.5 + 0.5) * h;
 
-        if (inFront && x > 14 && x < w - 14 && y > 14 && y < h - 14) {
-          pin.el.style.display = 'flex';
-          pin.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        } else {
+        const visible = inFront && ax > -30 && ax < w + 30 && ay > -30 && ay < h + 30;
+        if (!visible) {
           pin.el.style.display = 'none';
+          pin.lineEl.style.display = 'none';
+          pin.dotEl.style.display = 'none';
+          return;
         }
+
+        const px = Math.max(26, Math.min(w - 26, ax + pin.offsetX));
+        const py = Math.max(26, Math.min(h - 26, ay + pin.offsetY));
+
+        pin.el.style.display = 'flex';
+        pin.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
+
+        pin.lineEl.style.display = '';
+        pin.lineEl.setAttribute('x1', ax.toFixed(1));
+        pin.lineEl.setAttribute('y1', ay.toFixed(1));
+        pin.lineEl.setAttribute('x2', px.toFixed(1));
+        pin.lineEl.setAttribute('y2', py.toFixed(1));
+
+        pin.dotEl.style.display = '';
+        pin.dotEl.setAttribute('cx', ax.toFixed(1));
+        pin.dotEl.setAttribute('cy', ay.toFixed(1));
       });
     }
 
@@ -1014,16 +1498,33 @@
       });
     }
 
-    // --- 7. Sinkronisasi Real-Time dengan systemState ---
+    // --- 7. Sinkronisasi Real-Time 100% dari MySQL ---
+    setPinActiveState(pin, active, tooltipText) {
+      if (!pin) return;
+      pin.el.classList.toggle('is-active', active);
+      pin.lineEl.classList.toggle('is-active', active);
+      pin.dotEl.classList.toggle('is-active', active);
+      if (tooltipText) {
+        pin.el.title = `${tooltipText} • Drag: geser • 2× klik: reset`;
+      }
+    }
+
     syncState(state) {
       if (!state) return;
 
-      // 3 Lampu PWM (Visual cahaya 3D tetap mengikuti state MySQL)
+      // 3 Lampu PWM
       const lamps = Array.isArray(state.lamps) ? state.lamps : [];
       lamps.forEach(l => {
         const isOn = l.status === 'ON';
         const pct = isOn ? Number(l.intensity ?? 100) : 0;
         this.applyLampVisual(l.id, isOn, pct);
+
+        const lampPin = this.pins.find(p => p.id === `lamp${l.id}`);
+        this.setPinActiveState(
+          lampPin,
+          isOn && pct > 0,
+          isOn ? `Lampu ${l.id}: ON (${pct}%)` : `Lampu ${l.id}: OFF`
+        );
       });
 
       // Pintu Lab & RFID
@@ -1039,11 +1540,11 @@
         this.rfidLedStrip.material.color.setHex(isLocked ? 0x38bdf8 : 0x4ade80);
         this.rfidLedStrip.material.emissive.setHex(isLocked ? 0x38bdf8 : 0x4ade80);
       }
-      const doorPin = this.pins.find(p => p.id === 'door');
-      if (doorPin) {
-        doorPin.el.classList.toggle('is-active', !isLocked);
-        doorPin.el.title = `Pintu Lab: ${isLocked ? 'LOCKED' : 'TERBUKA'} (Klik untuk ubah)`;
-      }
+      this.setPinActiveState(
+        this.pins.find(p => p.id === 'door'),
+        !isLocked,
+        `Pintu Lab: ${isLocked ? 'LOCKED' : 'TERBUKA'}`
+      );
 
       // Bel Pintu
       this.bellActive = Boolean(state.doorbell && state.doorbell.bell_pressed);
@@ -1051,13 +1552,11 @@
         this.bellButton.material.emissive.setHex(this.bellActive ? 0xef4444 : 0x38bdf8);
         this.bellButton.material.emissiveIntensity = this.bellActive ? 2.4 : 0.4;
       }
-      const bellPin = this.pins.find(p => p.id === 'bell');
-      if (bellPin) {
-        bellPin.el.classList.toggle('is-active', this.bellActive);
-        bellPin.el.title = this.bellActive
-          ? 'Bel Pintu: BERBUNYI (Klik untuk matikan)'
-          : 'Bel Pintu: Standby (Klik untuk bunyikan)';
-      }
+      this.setPinActiveState(
+        this.pins.find(p => p.id === 'bell'),
+        this.bellActive,
+        this.bellActive ? 'Bel Pintu: BERBUNYI' : 'Bel Pintu: Standby'
+      );
 
       // Kipas DC & Smart Thermostat
       const thermo = state.thermostat;
@@ -1081,24 +1580,24 @@
       const validRead = hasThermo || (tempVal !== null && tempVal !== 0) || (humVal !== null && humVal !== 0);
       this.redrawThermostatScreen(validRead ? tempVal : null, validRead ? humVal : null, mode, isFanOn);
 
-      const fanPin = this.pins.find(p => p.id === 'fan');
-      if (fanPin) {
-        fanPin.el.classList.toggle('is-active', isFanOn);
-        fanPin.el.title = `Kipas DC: ${isFanOn ? 'ON' : 'Standby'} (Klik untuk ON/OFF)`;
-      }
+      this.setPinActiveState(
+        this.pins.find(p => p.id === 'fan'),
+        isFanOn,
+        `Kipas DC: ${isFanOn ? 'ON' : 'Standby'}`
+      );
 
       const dhtPin = this.pins.find(p => p.id === 'dht');
-      if (dhtPin) {
-        if (validRead && tempVal !== null && humVal !== null) {
-          dhtPin.el.title = `Thermostat: ${tempVal.toFixed(1)}°C • ${Math.round(humVal)}% RH`;
-          dhtPin.el.classList.toggle('is-active', tempVal > Number(thermo.auto_on ?? 32));
-        } else {
-          dhtPin.el.title = 'Thermostat: Menunggu data DHT22';
-          dhtPin.el.classList.remove('is-active');
-        }
+      if (validRead && tempVal !== null && humVal !== null) {
+        this.setPinActiveState(
+          dhtPin,
+          tempVal > Number(thermo.auto_on ?? 32),
+          `Thermostat: ${tempVal.toFixed(1)}°C • ${Math.round(humVal)}% RH`
+        );
+      } else {
+        this.setPinActiveState(dhtPin, false, 'Thermostat: Menunggu data DHT22');
       }
 
-      // Indikator LED ESP32-CAM di fisik 3D tetap menyala saat kamera aktif dari Card ESP32-CAM
+      // LED status ESP32-CAM di 3D
       const cam = state.camera || { active: false };
       this.cameraActive = Boolean(cam.active);
       if (this.camStatusLed) {
@@ -1113,10 +1612,7 @@
       const isOn = val > 0;
       this.applyLampVisual(lampId, isOn, val);
       const pin = this.pins.find(p => p.id === `lamp${lampId}`);
-      if (pin) {
-        pin.el.classList.toggle('is-active', isOn);
-        pin.subEl.textContent = isOn ? `ON • ${val}%` : 'OFF • 0%';
-      }
+      this.setPinActiveState(pin, isOn, isOn ? `Lampu ${lampId}: ON (${val}%)` : `Lampu ${lampId}: OFF`);
     }
 
     applyLampVisual(id, isOn, pct) {
@@ -1180,11 +1676,9 @@
       requestAnimationFrame(() => this.animate());
       const elapsed = this.clock.getElapsedTime();
 
-      // Animasi pintu
       this.doorCurrentAngle += (this.doorTargetAngle - this.doorCurrentAngle) * 0.12;
       if (this.doorPivot) this.doorPivot.rotation.y = this.doorCurrentAngle;
 
-      // Animasi kipas DC & aliran udara
       this.fanCurrentSpeed += (this.fanTargetSpeed - this.fanCurrentSpeed) * 0.08;
       if (this.fanRotor && this.fanCurrentSpeed > 0.001) {
         this.fanRotor.rotation.x += this.fanCurrentSpeed;
@@ -1203,13 +1697,11 @@
         });
       }
 
-      // Animasi FOV kamera
       if (this.camFovCone) {
         const targetOp = this.cameraActive ? 0.12 + Math.sin(elapsed * 3) * 0.03 : 0;
         this.camFovCone.material.opacity += (targetOp - this.camFovCone.material.opacity) * 0.1;
       }
 
-      // Animasi denyut bel pintu
       if (this.bellPulseRing) {
         if (this.bellActive) {
           const cycle = (elapsed * 2.2) % 1;
@@ -1220,7 +1712,6 @@
         }
       }
 
-      // Transisi preset kamera
       if (this.camLerp) {
         this.camera.position.lerp(this.camLerp.endPos, 0.08);
         this.controls.target.lerp(this.camLerp.endTarget, 0.08);

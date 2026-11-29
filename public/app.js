@@ -167,7 +167,12 @@ document.addEventListener('DOMContentLoaded', () => {
       canvasMountId: 'prototype3dCanvasMount',
       overlayId: 'overlay3dPins',
       onAction: (evt) => {
-        if (evt.type === 'toggleDoor') {
+        if (evt.type === 'toggleLamp' && evt.lampId) {
+          selectedLampId = Number(evt.lampId);
+          const target = (systemState.lamps || []).find(l => l.id === selectedLampId) || { status: 'OFF', intensity: 0 };
+          const turningOn = target.status !== 'ON';
+          sendLightingControl(selectedLampId, turningOn ? 'ON' : 'OFF', turningOn ? (target.intensity || 100) : 0);
+        } else if (evt.type === 'toggleDoor') {
           const isLocked = getMainDoor().lock_status === 'LOCKED';
           sendDoorlockControl(isLocked ? 'UNLOCKED' : 'LOCKED');
         } else if (evt.type === 'toggleBell') {
@@ -841,8 +846,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (tab === 'home') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (tab === 'devices') {
-        document.getElementById('deviceMatrixSection')?.scrollIntoView({ behavior: 'smooth' });
       }
     });
   });

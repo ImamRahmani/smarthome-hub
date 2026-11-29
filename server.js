@@ -39,6 +39,7 @@ const DEFAULT_STATES = {
 
 // Cache RAM untuk streaming ESP32-CAM & throttling telemetri
 let latestFrame = null;
+let webBellSeq = 0; // Letakkan dekat latestFrame
 let cameraStateCache = { active: false, has_frame: false, updated_at: '-' };
 let lastThermoLog = { time: 0, temp: null, hum: null };
 let lastWaterLog = { time: 0, level: null };
@@ -293,12 +294,16 @@ app.post('/api/doorlock/control', async (req, res) => {
 // ============================================================
 //  4. VIDEO DOORBELL + KAMERA ESP32-CAM
 // ============================================================
+// ============================================================
+//  4. VIDEO DOORBELL + KAMERA ESP32-CAM
+// ============================================================
 app.post('/api/doorbell', async (req, res) => {
   try {
     const bell = await getDeviceState('doorbell');
     bell.bell_pressed = Boolean(req.body.bell_pressed);
 
     if (bell.bell_pressed) {
+      if (req.body.source === 'web') webBellSeq++;
       bell.last_ring_time = nowTime();
       await insertLog('BEL', 'Pintu Depan', 'BEL DITEKAN! Ada orang di depan lab');
 
@@ -328,12 +333,7 @@ app.post('/api/doorbell/ack', async (req, res) => {
   }
 });
 
-let webBellSeq = 0; // Letakkan dekat latestFrame
-
-// Di dalam app.post('/api/doorbell', ...) tepat di dalam if (bell.bell_pressed):
-if (req.body.source === 'web') webBellSeq++;
-
-// Tambahkan endpoint GET ini untuk di-poll oleh Node 1 ESP32:
+// Di-poll oleh Node 1 ESP32 agar buzzer fisik ikut bunyi saat ditekan dari Web
 app.get('/api/doorbell', (req, res) => {
   noCache(res);
   res.json({ web_ring_seq: webBellSeq });
