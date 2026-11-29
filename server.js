@@ -328,6 +328,17 @@ app.post('/api/doorbell/ack', async (req, res) => {
   }
 });
 
+let webBellSeq = 0; // Letakkan dekat latestFrame
+
+// Di dalam app.post('/api/doorbell', ...) tepat di dalam if (bell.bell_pressed):
+if (req.body.source === 'web') webBellSeq++;
+
+// Tambahkan endpoint GET ini untuk di-poll oleh Node 1 ESP32:
+app.get('/api/doorbell', (req, res) => {
+  noCache(res);
+  res.json({ web_ring_seq: webBellSeq });
+});
+
 // ESP32-CAM polling: cek apakah kamera harus aktif (langsung dari RAM agar cepat)
 app.get('/api/camera', (req, res) => {
   noCache(res);

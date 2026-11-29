@@ -489,6 +489,23 @@ float readDistanceCm() {
   return s[n / 2];
 }
 
+unsigned long lastWebBellSeq = 0;
+
+void pollDoorbell() {
+  String resp;
+  int code = sendHttp(false, "/api/doorbell", "", resp);
+  if (code != 200) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, resp)) return;
+  unsigned long seq = doc["web_ring_seq"] | 0UL;
+  if (seq > lastWebBellSeq) {
+    lastWebBellSeq = seq;
+    Serial.println("[BELL] Dibunyikan dari Web Dashboard");
+    beep(200);
+    beep(300);
+  }
+}
+
 void taskWater() {
   float dist = readDistanceCm();
   if (dist < 0) {
@@ -517,6 +534,7 @@ void taskWater() {
 struct Task { void (*fn)(); unsigned long interval; unsigned long nextDue; };
 Task tasks[] = {
 #if !OFFLINE_TEST
+  { pollDoorbell,   1000, 0 },
   { pollLamps,      1000, 0 },
   { pollDoors,      1000, 0 },
 #endif

@@ -2245,3 +2245,706 @@ button.eco-pill.manual {
 .btn-doorbell-unlock:hover {
   filter: brightness(1.1);
 }
+
+/* ==========================================================================
+   3D PROTOTYPE VISUALIZER & DYNAMIC OVERLAY PINS
+   ========================================================================== */
+
+.hidden {
+  display: none !important;
+}
+
+.prototype-3d-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 45%, #162436 0%, #0b131e 65%, #070c13 100%);
+  z-index: 3;
+  overflow: hidden;
+}
+
+.prototype-3d-canvas-mount,
+.prototype-3d-canvas-mount canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  outline: none;
+}
+
+.cam-standby-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  background: radial-gradient(circle at center, #132032 0%, #091019 100%);
+}
+
+.card-cam-visualizer.mode-cam .prototype-3d-host {
+  display: none;
+}
+
+.card-cam-visualizer.mode-cam .cam-standby-placeholder {
+  display: flex;
+}
+
+/* Layer Tombol Overlay 3D yang Terproyeksi Mengikuti Komponen */
+.overlay-3d-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.2s ease;
+}
+
+.iot-3d-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 999px;
+  background: rgba(12, 19, 29, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.iot-3d-pin:hover {
+  background: rgba(24, 36, 54, 0.92);
+  border-color: rgba(255, 255, 255, 0.4);
+  z-index: 20;
+}
+
+.pin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748B;
+  flex-shrink: 0;
+}
+
+.pin-text-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.pin-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #F8FAFC;
+}
+
+.pin-sub {
+  font-size: 9px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Warna status aktif per jenis komponen */
+.iot-3d-pin.pin-amber.is-active {
+  border-color: rgba(245, 158, 11, 0.75);
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.35);
+}
+.iot-3d-pin.pin-amber.is-active .pin-dot {
+  background: #F59E0B;
+  box-shadow: 0 0 8px #F59E0B;
+}
+
+.iot-3d-pin.pin-cyan.is-active {
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+}
+.iot-3d-pin.pin-cyan.is-active .pin-dot {
+  background: #38BDF8;
+  box-shadow: 0 0 8px #38BDF8;
+}
+
+.iot-3d-pin.pin-purple.is-active {
+  border-color: rgba(74, 222, 128, 0.75);
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.35);
+}
+.iot-3d-pin.pin-purple.is-active .pin-dot {
+  background: #4ADE80;
+  box-shadow: 0 0 8px #4ADE80;
+}
+
+.iot-3d-pin.pin-emerald.is-active {
+  border-color: rgba(239, 68, 68, 0.75);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
+}
+.iot-3d-pin.pin-emerald.is-active .pin-dot {
+  background: #EF4444;
+  box-shadow: 0 0 8px #EF4444;
+}
+
+.iot-3d-pin.pin-orange.is-active {
+  border-color: rgba(249, 115, 22, 0.75);
+}
+.iot-3d-pin.pin-orange .pin-dot {
+  background: #F97316;
+}
+
+/* ==========================================================================
+   TAB VISUALISASI 3D FULL WORKSPACE
+   ========================================================================== */
+.visualizer-full-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.visualizer-stage-card {
+  flex: 1;
+  min-height: 680px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.viz-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 22px;
+  background: rgba(14, 22, 33, 0.85);
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 10;
+}
+
+.viz-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.viz-camera-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.viz-preset-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.viz-preset-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFF;
+}
+
+.viz-preset-btn.active {
+  background: var(--brand-gradient);
+  color: #FFF;
+  border-color: transparent;
+  box-shadow: 0 2px 12px rgba(242, 122, 36, 0.4);
+}
+
+.viz-preset-btn.accent {
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7DD3FC;
+}
+
+.viz-full-canvas-slot {
+  position: relative;
+  flex: 1;
+  min-height: 520px;
+}
+
+.viz-bottom-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 22px;
+  background: rgba(14, 22, 33, 0.9);
+  border-top: 1px solid var(--border-subtle);
+  z-index: 10;
+}
+
+.viz-dock-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 6px 12px;
+  border-radius: 12px;
+}
+
+.viz-dock-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.viz-dock-val {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: #FBBF24;
+  min-width: 34px;
+  text-align: right;
+}
+
+.viz-range {
+  width: 90px;
+  accent-color: var(--brand-orange);
+  cursor: pointer;
+}
+
+.viz-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.viz-quick-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #FFF;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.viz-quick-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.viz-quick-btn.active {
+  background: rgba(242, 122, 36, 0.24);
+  border-color: rgba(242, 122, 36, 0.65);
+  color: #FDBA74;
+}
+
+/* ==========================================================================
+   UPGRADE: DB ICON, ICON-ONLY 3D PINS, SINGLE LAMP SWITCH, CAM CARD & TELEMETRY TAB
+   ========================================================================== */
+
+/* 1. Indikator Koneksi Database di Top Header */
+.db-status-btn {
+  position: relative;
+}
+.db-dot-badge {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid #141C27;
+}
+.db-status-btn.online {
+  color: #4ADE80;
+  border-color: rgba(74, 222, 128, 0.45);
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.22);
+}
+.db-status-btn.online .db-dot-badge {
+  background: #10B981;
+  box-shadow: 0 0 8px #10B981;
+}
+.db-status-btn.offline {
+  color: #F87171;
+  border-color: rgba(239, 68, 68, 0.45);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
+}
+.db-status-btn.offline .db-dot-badge {
+  background: #EF4444;
+  box-shadow: 0 0 8px #EF4444;
+}
+
+/* 2. Tombol Label 3D Berupa Logo / Ikon Saja */
+.iot-3d-icon-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(14, 22, 33, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #CBD5E1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.iot-3d-icon-pin svg {
+  width: 20px;
+  height: 20px;
+}
+
+.iot-3d-icon-pin:hover {
+  background: rgba(26, 39, 58, 0.94);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+  z-index: 20;
+}
+
+.iot-3d-icon-pin.pin-purple { color: #A78BFA; }
+.iot-3d-icon-pin.pin-purple.is-active {
+  color: #4ADE80;
+  border-color: rgba(74, 222, 128, 0.75);
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.4);
+}
+
+.iot-3d-icon-pin.pin-cyan { color: #38BDF8; }
+.iot-3d-icon-pin.pin-cyan.is-active {
+  border-color: rgba(56, 189, 248, 0.8);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+}
+
+.iot-3d-icon-pin.pin-orange { color: #F97316; }
+.iot-3d-icon-pin.pin-orange.is-active {
+  border-color: rgba(249, 115, 22, 0.8);
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.45);
+}
+
+.iot-3d-icon-pin.pin-danger { color: #FBBF24; }
+.iot-3d-icon-pin.pin-danger.is-active {
+  color: #FFFFFF;
+  background: rgba(220, 38, 38, 0.88);
+  border-color: #FCA5A5;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.65);
+  animation: pulseBell 0.9s infinite alternate;
+}
+
+/* 3. Card Smart Lamp: 1 Tombol Switch Channel + Slider Intensitas Kondisional */
+.lamp-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.lamp-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #FDE68A;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lamp-cycle-btn:hover {
+  background: rgba(245, 158, 11, 0.28);
+  color: #FFFFFF;
+}
+
+.lamp-cycle-btn svg {
+  width: 11px;
+  height: 11px;
+  opacity: 0.85;
+}
+
+.lamp-intensity-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-intensity-slider {
+  flex: 1;
+  accent-color: #F59E0B;
+  cursor: pointer;
+  height: 5px;
+}
+
+.card-intensity-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #FCD34D;
+  min-width: 34px;
+  text-align: right;
+}
+
+/* 4. Card Bel Pintu Interaktif */
+.bell-trigger-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.16);
+  color: #6EE7B7;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bell-trigger-btn:hover {
+  background: rgba(52, 211, 153, 0.3);
+  color: #FFFFFF;
+}
+
+.bell-trigger-btn.ringing {
+  background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+  border-color: #FCA5A5;
+  color: #FFFFFF;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.5);
+}
+
+/* 5. Card ESP32-CAM Live (Menggantikan Sensor Analytics di Home) */
+.card-esp32-cam {
+  background: #111B27;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cam-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cam-card-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cam-mini-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cam-card-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #142234 0%, #080E16 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cam-card-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cam-card-placeholder svg {
+  width: 34px;
+  height: 34px;
+  opacity: 0.45;
+}
+
+.cam-fs-mini-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(10, 16, 23, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #CBD5E1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cam-fs-mini-btn:hover {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.cam-fs-mini-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 6. Tab Telemetry Khusus (Sensor Analytics) */
+.telemetry-full-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.telemetry-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.tele-kpi-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tele-kpi-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.tele-kpi-val {
+  font-size: 28px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.tele-kpi-val.text-orange { color: #FB923C; }
+.tele-kpi-val.text-cyan { color: #38BDF8; }
+.tele-kpi-val.text-emerald { color: #4ADE80; }
+
+.tele-kpi-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tele-chart-card {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tele-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tele-chart-canvas-wrap {
+  height: 310px;
+  position: relative;
+  width: 100%;
+}
+
+.tele-table-card {
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tele-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tele-table-scroll {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.tele-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tele-table th,
+.tele-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tele-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: var(--surface-card);
+}
+
+.tele-table td {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.tele-empty {
+  text-align: center !important;
+  color: var(--text-muted) !important;
+}
+
+@media (max-width: 1100px) {
+  .telemetry-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
